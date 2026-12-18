@@ -1,0 +1,27 @@
+# Android/Gradle and Python
+.gradle/
+**/.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+__pycache__/
+*.py[cod]
+# Build artifacts and signing material
+dist/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.zip
+# Local state and credentials
+.env
+.env.*
+*.log
+*.token
+*.secret
+*.db
+*.sqlite*

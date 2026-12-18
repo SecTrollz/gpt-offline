@@ -1,0 +1,50 @@
+name: Build Android companion
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: moto-local-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test Termux harness
+        working-directory: termux
+        run: python -m unittest -v test_moto
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile Android APK
+        run: gradle -p android :app:assembleDebug --no-daemon
+      - name: Verify signature and record build metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/moto-local-debug.apk
+          cp APP-METADATA.json dist/APP-METADATA.json
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/moto-local-debug.apk > dist/APK-SIGNATURE.txt
+          printf 'Project: Moto Local\nAuthor: Evan H Sausage\nCopyright: Copyright (c) 2026 Evan H Sausage\nCommit: %s\nWorkflow run: %s\nBuild type: debug\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/BUILD-METADATA.txt
+          (cd dist && sha256sum moto-local-debug.apk APP-METADATA.json APK-SIGNATURE.txt BUILD-METADATA.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moto-local-debug-apk
+          path: dist/
+          if-no-files-found: error
