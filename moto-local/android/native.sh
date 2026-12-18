@@ -14,11 +14,12 @@ checkout() {
 }
 checkout llama.cpp ggml-org/llama.cpp b9100 2e97c5f96f9fe2bb26f794a348e05d7a1c74baa1
 checkout vulkan KhronosGroup/Vulkan-Headers v1.4.321 2cd90f9d20df57eac214c148f3aed885372ddcfe
+checkout spirv KhronosGroup/SPIRV-Headers vulkan-sdk-1.4.321.0 2a611a970fdbc41ac2e3e328802aed9985352dca
 cmake -S app/src/main/cpp -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DANDROID_STL=c++_static \
     -DGGML_NATIVE=OFF -DLLAMA_DIR="$sources/llama.cpp" \
-    -DVulkan_INCLUDE_DIR="$sources/vulkan/include" \
+    -DSPIRV_INCLUDE="$sources/spirv/include" -DVulkan_INCLUDE_DIR="$sources/vulkan/include" \
     -DVulkan_GLSLC_EXECUTABLE="$ndk/shader-tools/linux-x86_64/glslc"
 cmake --build "$out" --target moto --parallel "${JOBS:-3}"
 dest=app/src/main/jniLibs/arm64-v8a/libmoto.so
