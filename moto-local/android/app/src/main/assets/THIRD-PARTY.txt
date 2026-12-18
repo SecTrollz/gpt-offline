@@ -1,0 +1,5 @@
+llama.cpp b9100 (ggml authors) — see llama-license.txt
+Vulkan-Headers v1.4.321 (Khronos Group) — see Apache-2.0.txt
+Qwen2.5-0.5B-Instruct-GGUF, when bundled, is provided unmodified by Qwen
+under Apache 2.0. Source: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+AndroidX — Apache 2.0. Bundled OCR and image labeling use Google ML Kit.

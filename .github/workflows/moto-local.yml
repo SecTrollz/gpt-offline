@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +33,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: actions/cache@v4
+        id: native
+        with:
+          path: moto-local/android/app/src/main/jniLibs
+          key: arm64-28c-v1-${{ hashFiles('moto-local/android/native.sh', 'moto-local/android/app/src/main/cpp/**') }}
+      - name: Compile arm64 CPU and Vulkan engines
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" moto-local/android/native.sh
+      - name: Verify arm64 engine
+        run: |
+          lib=moto-local/android/app/src/main/jniLibs/arm64-v8a/libmoto.so
+          readelf -Ws "$lib" | grep Java_com_byteswamp_motolocal_Native_generate
+          readelf -lW "$lib" | awk '/LOAD/ { if ($NF != "0x4000" && $NF != "0x10000") exit 1 }'
       - name: Compile Android APK
         run: gradle -p moto-local/android :app:assembleDebug --no-daemon
       - name: Verify signature and record build metadata
