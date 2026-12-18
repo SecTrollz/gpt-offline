@@ -28,7 +28,7 @@ if gh repo view "$repo" >/dev/null 2>&1; then
   echo "Repository already exists: $repo. Choose a different name." >&2; exit 1
 fi
 git init -b main
-git add -- .gitignore COPYRIGHT APP-METADATA.json README.md install.sh publish-and-build.sh android termux assets .github/workflows/android.yml
+git add -- .gitignore COPYRIGHT APP-METADATA.json README.md DEVICE-CHECKS.md install.sh publish-and-build.sh android termux assets .github/workflows/android.yml
 git -c user.name='Evan H Sausage' -c user.email="$uid+$account@users.noreply.github.com" commit -m 'Initial Moto Local companion release'
 commit=$(git rev-parse HEAD)
 gh repo create "$repo" --private --description 'Moto Local: independent offline-first Android assistant by Evan H Sausage'
@@ -48,6 +48,6 @@ fi
 echo "Build: https://github.com/$repo/actions/runs/$run_id"
 gh run watch "$run_id" --repo "$repo" --exit-status
 mkdir -p dist
-gh run download "$run_id" --repo "$repo" --name moto-local-debug-apk --dir dist
+gh run download "$run_id" --repo "$repo" --name moto-local-android-16 --dir dist
 (cd dist && sha256sum -c SHA256SUMS)
-echo "APK: $(pwd)/dist/moto-local-debug.apk"
+echo "APK: $(pwd)/dist/moto-local-offline-debug.apk"

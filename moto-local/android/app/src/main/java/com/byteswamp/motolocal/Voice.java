@@ -30,7 +30,7 @@ final class Voice implements RecognitionListener {
             input=SpeechRecognizer.createOnDeviceSpeechRecognizer(page);
             input.setRecognitionListener(this);
             listen();
-        }catch(RuntimeException e){onError(-1);}
+        }catch(RuntimeException e){onError(SpeechRecognizer.ERROR_CLIENT);}
     }
     private void listen(){
         if(input==null)return;
@@ -39,7 +39,7 @@ final class Voice implements RecognitionListener {
             page.say(wake?"Listening for “Hey Local” · tap Stop to end":
                 repeat?"Meeting dictation · tap Stop to end":"Listening on device…");
             input.startListening(intent());
-        } catch(RuntimeException e){onError(-1);}
+        } catch(RuntimeException e){onError(SpeechRecognizer.ERROR_CLIENT);}
     }
     public void onResults(Bundle b){
         if(input==null)return;
@@ -86,7 +86,7 @@ final class Voice implements RecognitionListener {
         Set<android.speech.tts.Voice> voices=tts.getVoices();
         if(voices!=null) for(android.speech.tts.Voice voice:voices){
             if(!voice.isNetworkConnectionRequired() && voice.getLocale().getLanguage().equals(Locale.getDefault().getLanguage())
-                && !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                && (voice.getFeatures()==null || !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
                 && tts.setVoice(voice)==TextToSpeech.SUCCESS) {
                 tts.speak(Core.clip(text,TextToSpeech.getMaxSpeechInputLength()),TextToSpeech.QUEUE_FLUSH,null,"local");
                 return;

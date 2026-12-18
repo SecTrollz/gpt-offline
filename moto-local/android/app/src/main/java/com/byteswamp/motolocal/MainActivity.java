@@ -13,7 +13,7 @@ import java.util.concurrent.Future;
 public class MainActivity extends Page {
     private EditText prompt;
     private TextView reply;
-    private String history="",last="";
+    private String history="",last="",lastExchange="";
     private Voice voice;
     private Future<?> job;
     private int generation,mode;
@@ -42,8 +42,13 @@ public class MainActivity extends Page {
                 new int[]{0xff194e50,0xff1e2c45,0xff252842});
         gradient.setCornerRadius(dp(24));t.setBackground(gradient);
         intro=t;
-        add(row(btn("Moto AI",()->open(PhoneAI.launch(this))),btn("Hardware",()->go(Hardware.class))));
+        add(row(btn("Moto AI",this::motorola),btn("Hardware",()->go(Hardware.class))));
         add(text("The AI key stays with Motorola. Engines checks which local models can answer here.",14,MUTED));
+    }
+    private void motorola(){
+        String text=prompt.getText().toString().trim();
+        if(text.isEmpty())open(PhoneAI.launch(this));
+        else MotoHandoff.offer(this,text);
     }
     private void more(){
         String[] items={"Read last answer aloud","Save last exchange","Save draft to Memory","Extract key sentences",
@@ -52,14 +57,11 @@ public class MainActivity extends Page {
             String draft=prompt.getText().toString().trim();
             switch(i){
                 case 0 -> voice.speak(last);
-                case 1 -> Vault.save(this,history);
+                case 1 -> Vault.save(this,lastExchange);
                 case 2 -> Vault.save(this,draft);
                 case 3 -> {if(!draft.isBlank())card(Core.digest(draft));bottom();}
-                case 4 -> {
-                    if(draft.isBlank()||!PhoneAI.acceptsText(this)){say("No compatible Moto AI text receiver or empty draft.");return;}
-                    confirm("Share this draft with Motorola?","Moto AI may use your Moto account or cloud processing. Only the text in the input box will be sent.",()->open(PhoneAI.share(draft)));
-                }
-                case 5 -> {stop();body.removeAllViews();history=last="";prompt.setText("");welcome();say("Conversation cleared.");}
+                case 4 -> motorola();
+                case 5 -> {stop();body.removeAllViews();history=last=lastExchange="";prompt.setText("");welcome();say("Conversation cleared.");}
                 case 6 -> task(()->Core.read(getAssets().open("THIRD-PARTY.txt"),8000),s->{
                     card("Moto Local "+BuildConfig.VERSION_NAME+"\n"+getString(R.string.copyright_notice)+"\n\n"+s);bottom();
                 });
@@ -87,6 +89,9 @@ public class MainActivity extends Page {
         String question=prompt.getText().toString().trim();
         if(question.isEmpty()){say("Enter a question first.");return;}
         voice.stop();
+        if("moto".equals(Engine.prefs(this).getString("provider","auto"))){
+            MotoHandoff.offer(this,question);return;
+        }
         if(intro!=null){body.removeAllViews();intro=null;}
         if(body.getChildCount()>=24) {body.removeViewAt(0);body.removeViewAt(0);}
         TextView mine=card(question);mine.setTextColor(ACCENT);
@@ -101,6 +106,7 @@ public class MainActivity extends Page {
                 ui(()->{
                     if(id!=generation)return;
                     job=null;last=result;reply.setText(result);
+                    lastExchange="User: "+question+"\nAssistant: "+result;
                     history="User: "+Core.clip(question,650)+"\nAssistant: "+Core.clip(result,850);
                     bottom();
                 });
@@ -108,6 +114,8 @@ public class MainActivity extends Page {
                 ui(()->{if(id==generation){
                     job=null;reply.setText(error(e));say("Request stopped · draft restored if empty");
                     if(prompt.length()==0)prompt.setText(question);
+                    add(row(btn("Use Moto AI",()->MotoHandoff.offer(this,question)),btn("Local engines",()->go(Models.class))));
+                    bottom();
                 }});
             }
         });
@@ -116,6 +124,10 @@ public class MainActivity extends Page {
         generation++;voice.stop();
         if(job!=null){job.cancel(true);job=null;if(reply.getText().toString().equals("…"))reply.setText("Stopped");}
         say("Stopped");
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(job==null)say(Engine.route(this)+"  /  Private session");
     }
     @Override protected void onStop(){stop();super.onStop();}
     @Override protected void onDestroy(){voice.release();super.onDestroy();}

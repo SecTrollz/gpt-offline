@@ -3,7 +3,6 @@ package com.byteswamp.motolocal;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.util.Arrays;
 import org.junit.Test;
 import static org.junit.Assert.*;
 

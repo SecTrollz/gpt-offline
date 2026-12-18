@@ -27,6 +27,7 @@ public final class Hardware extends Page implements SensorEventListener {
         add(row(btn("Save baseline",()->{
             Engine.prefs(this).edit().putString("baseline",report.toString()).apply();say("Baseline stored on this device.");
         }),btn("Compare",this::compare)));
+        add(btn("Forget baseline",()->{Engine.prefs(this).edit().remove("baseline").apply();say("Baseline cleared");}));
         section("COMPUTE");
         results=card(Engine.prefs(this).getString("results","No benchmark yet. Hardware listings do not prove acceleration."));
         add(primary("Test accelerators and optimize",()->confirm("Run foreground benchmark?",
@@ -34,11 +35,16 @@ public final class Hardware extends Page implements SensorEventListener {
                 say("Testing drivers…");
                 task(()->Engine.benchmark(this,s->ui(()->say(s))),s->{results.setText(s);say("Test complete");});
             })));
-        add(btn("Use conservative CPU settings",()->{
-            Engine.prefs(this).edit().putInt("best",2).remove("results").apply();
-            results.setText("CPU × 2 for imported model");
-        }));
+        add(btn("Performance settings",()->choose("Imported model",new String[]{"Battery · two threads","Balanced · four threads","Follow benchmark"},i->{
+            int selected=i==0?2:i==1?4:Engine.prefs(this).getInt("measured",2);
+            Engine.prefs(this).edit().putInt("best",selected).apply();
+            say(Engine.label(selected)+" · heat and low memory can override");
+        })));
         group("PHONE AI",PhoneAI.inventory(this));
+        task(()->{
+            try(PhoneAI ai=new PhoneAI()){return ai.inspect();}
+            catch(Exception|LinkageError ex){return "Unavailable or not initialized";}
+        },s->group("ANDROID PROMPT API",s));
         group("DISPLAY & CAPABILITIES",Device.features(this));
         group("CAMERA IDS & PHYSICAL LENSES",Device.cameras(this));
         group("CONNECTIONS",Device.routes(this));

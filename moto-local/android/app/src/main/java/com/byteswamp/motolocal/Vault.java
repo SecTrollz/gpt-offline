@@ -19,7 +19,8 @@ public final class Vault extends Page {
     private EditText query;
     private boolean unlocked,choosing;
     private Uri target;
-    private int operation;
+    private int operation,shown=30;
+    private String expansion="";
     static void save(Page page,String text){
         if(text.isBlank()){page.say("Nothing to save yet.");return;}
         page.open(new Intent(page,Vault.class).putExtra("note",Core.clip(text,Core.MAX_TEXT)));
@@ -55,7 +56,9 @@ public final class Vault extends Page {
         }),btn("Lock now",this::finish)));
         add(row(btn("Backup",()->pick(1)),btn("Restore",()->pick(2)),btn("Retention",this::retention)));
         query=field("Search notes by phrase or words",100);add(query);
-        add(btn("Search all notes",()->{if(notes!=null)render(notes);}));
+        add(row(primary("Search",()->{expansion="";shown=30;if(notes!=null)render(notes);}),
+                btn("Related words",this::expand)));
+        add(text("Related words sends only your search phrase to a local model. It never sends your notes.",14,MUTED));
         rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);add(rows);
         task(()->Memory.edit(this,"",-1,null),this::render);
         if(target!=null){
@@ -63,7 +66,8 @@ public final class Vault extends Page {
             if(operation==3){
                 task(()->Core.read(getContentResolver().openInputStream(uri),Core.MAX_TEXT),note::setText);
             }else password(uri,operation);
-        }else add(btn("Import plain text from phone or USB",()->pick(3)));
+        }
+        add(btn("Import plain text from phone or USB",()->pick(3)));
     }
     private void retention(){
         choose("Remove older notes on unlock",new String[]{"Keep until deleted","7 days","30 days","90 days"},i->{
@@ -74,18 +78,33 @@ public final class Vault extends Page {
             });
         });
     }
+    private void expand(){
+        String q=query.getText().toString().trim();
+        if(q.isEmpty() || notes==null){say("Enter a search phrase first.");return;}
+        say("Looking for related terms locally…");
+        task(()->Engine.answer(this,"","Give six synonyms or related search terms. Output terms only, without explanation. Phrase: "+q,
+                null,s->{},s->{}),terms->{
+            if(!unlocked || !q.equals(query.getText().toString().trim()))return;
+            expansion=Core.clip(terms,180);shown=30;
+            say("Also matching "+expansion);
+            render(notes);
+        });
+    }
     private void render(JSONArray data){
         if(!unlocked)return;
         rows.removeAllViews();notes=data;
         String q=query.getText().toString().trim();
         ArrayList<JSONObject> matches=new ArrayList<>();
+        Map<JSONObject,Double> scores=new HashMap<>();
         for(int i=data.length()-1;i>=0;i--){
             JSONObject item=data.optJSONObject(i);
-            if(Core.score(q,item.optString("body"))>0)matches.add(item);
+            String text=item.optString("body");
+            double score=Core.score(q,text)+(expansion.isEmpty()?0:0.35*Core.score(expansion,text));
+            if(score>0){scores.put(item,score);matches.add(item);}
         }
-        matches.sort(Comparator.comparingDouble(n->-Core.score(q,n.optString("body"))));
-        put(rows,text(matches.size()+" matches  /  "+data.length()+" stored · top 30 shown",14,MUTED));
-        for(JSONObject n:matches.subList(0,Math.min(30,matches.size()))){
+        matches.sort(Comparator.comparingDouble(n->-scores.get(n)));
+        put(rows,text(matches.size()+" matches  /  "+data.length()+" stored",14,MUTED));
+        for(JSONObject n:matches.subList(0,Math.min(shown,matches.size()))){
             long time=n.optLong("time");String text=n.optString("body");
             put(rows,text(new Date(time).toString(),13,ACCENT));
             TextView value=text(Core.clip(text,550),16,INK);value.setTextIsSelectable(true);put(rows,value);
@@ -93,6 +112,7 @@ public final class Vault extends Page {
                 btn("Delete",()->confirm("Delete note?","This cannot be undone.",()->
                     task(()->Memory.edit(this,"",time,null),this::render)))));
         }
+        if(matches.size()>shown)put(rows,btn("Show more",()->{shown+=30;render(notes);}));
     }
     private void pick(int op){
         choosing=true;
@@ -108,7 +128,7 @@ public final class Vault extends Page {
         else if(target!=null)showVault();
     }
     private void password(Uri uri,int op){
-        EditText pw=field("At least 12 characters",128);pw.setInputType(129);
+        EditText pw=field("At least 12 characters",128);pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         AlertDialog d=new AlertDialog.Builder(this).setTitle(op==1?"Encrypt backup":"Merge encrypted backup")
             .setView(pw).setPositiveButton("Continue",(dialog,k)->{
                 char[] pass=pw.getText().toString().toCharArray();pw.setText("");

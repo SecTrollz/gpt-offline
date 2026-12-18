@@ -1,100 +1,63 @@
-# Moto Local 1.1.0
+# Moto Local 2.0
 
-Copyright (c) 2026 Evan H Sausage. All rights reserved in original project materials.
+Independent Android assistant targeting the Motorola Edge 2025 on Android 16. Copyright © 2026 Evan H Sausage.
 
-![Moto Local launcher artwork](assets/moto-local-icon.png)
+## First run
 
-Native Android companion and local Termux harness for the existing gpt-offline
-Qwen 1.5B installation. No cloud inference. Native UI is a separate app, not a
-copy or replacement of proprietary Moto AI. Requires Android 12+.
+1. Download the **moto-local-android-16** ZIP from a successful [build](https://github.com/SecTrollz/gpt-offline/actions/workflows/moto-local.yml) while signed into GitHub. Extract the ZIP. Install **moto-local-offline-debug.apk** for normal use. The other APK is for the existing Termux service. Each has separate app storage.
+2. Open **Engines**. Check Moto AI, Moto AI Services and Action Core, then **Test system inference**. The latter sends a fixed greeting to Android AICore. It does not send your messages to Motorola. The app does not automatically download weights.
+3. Keep the Motorola AI key for Moto AI. Choose **Engines → Choose provider → Moto AI** to make the Send button open draft review instead of local chat. To bring over a draft, use **More → Send draft to Moto AI** and review the text. The app checks for standard Android process-text and share actions. If unavailable, **Show draft for the AI key** opens only that draft for up to a minute. Hold the physical key yourself. This makes the text visible to screen capture. The Motorola feature must support screen context, and Motorola may process it in the cloud.
+4. In **Hardware**, save a baseline, test accelerators and export the report if desired. The report includes build and hardware details. Review it before sharing. It omits conversations, coordinates, serial numbers, network addresses and notifications.
+5. For a second shortcut, use Settings → Gestures → Quick Launch to pick Moto Local where offered. Add the widget or Quick Settings tile. **Tools → Assistant setup** is optional and may replace your default Android assistant. The assistant session requests neither screenshots nor view hierarchy.
+6. Test in airplane mode with any needed language packs already installed. Compare [physical device checks](DEVICE-CHECKS.md) with the results on your phone.
 
-## Termux
-In Download, extract the ZIP, then:
+### Which AI is doing the work?
 
-    cd /sdcard/Download/moto-local-v1.1.0
+| Path | What it actually does |
+| --- | --- |
+| Motorola | Uses public launcher and text actions if present, or manual AI-key handoff. Moto AI Services and Action Core being present does not grant a third-party app direct access to their private models. The app does not use private service calls, accessibility interception or root. |
+| Automatic chat | Tries the [on-device Android Prompt API](https://developers.google.com/ml-kit/genai/prompt/android/get-started) first. Device support and system quotas vary. If the service is unavailable, chat can use an imported Qwen model. Once generation starts a failed request is never silently replayed on a different provider. |
+| Offline fallback | Import an original GGUF from Downloads or USB using **Engines**. Browser links are optional and leave the app. SHA-256 checks allow the official Qwen2.5 Instruct 0.5B or 1.5B Q4_K_M only. No model weights ship in the APK. Without an accessible system model or imported weights, free-form chat has no generator. |
+| Camera and documents | The stock camera controls available lenses. Bundled ML Kit labels images and recognizes Latin text on photos and individual PDF pages. **Ask about text** uses labels and OCR only. **Ask system AI about image** requires multimodal support. |
+| Voice | Dictation and foreground wake phrase use the Android on-device recognizer. Use a local TTS voice to read an answer. Meeting mode restarts recognition across pauses, can miss words and stops after 15 minutes or when you leave. Get consent before use. It does not save raw audio. |
+| Creation | Studio renders abstract landscape wallpapers from a seed and optional AI palette. For Motorola's generative Image Studio, open Moto AI where supported. |
+
+**Offline edition** has no Android internet permission. The phone's separate services, system pickers, camera, keyboard and external apps have their own permissions and policies. System model installation may download data. **Bridge edition** includes network permission for the local Termux connection and a different application ID. Only the explicit Termux page sends requests to 127.0.0.1.
+
+### Memory and device tools
+
+Chat stays in the current activity. The model receives the last exchange in clipped form. Use **More** to save a draft or last exchange explicitly. **Memory** stores text including OCR, coordinates, notes and transcripts in an authenticated encrypted file protected by the Android Keystore. Unlock with a strong biometric or device credential. Search ranks phrases and word overlap. Related words can expand the query with a local model without submitting notes. Original photos and PDF files are not archived. Use **Backup** and a long unique passphrase before uninstalling. Restore merges by timestamp. Retention applies at unlock. Uninstalling or resetting device credentials can destroy access.
+
+**Tools → Catch up** requires Android notification access. This system grant covers all apps. Select a single source for an on-demand extractive briefing. Only clearable active notifications are eligible. Likely passcodes and secret items are filtered heuristically. Review the draft before asking the local model. Revoke access in Android settings anytime. Location is one-shot. NDEF tags use a small list of commands with confirmation. Bluetooth, volume, app permissions, network, calendar and date settings remain under Android control.
+
+The optional charging job keeps the last twelve temperature, battery and available-storage readings in app preferences. The saved hardware baseline is also in app preferences, separate from encrypted Memory. Turn off charging checks to clear the readings. No continuous sensor collection or assistant microphone service runs in the background.
+
+## Existing Termux installation
+
+Use **moto-local-bridge-debug.apk** only if you already have the compatible gpt-offline runtime and want the original diagnostics. This repository does not include that older runtime. In a fresh copy of this folder in Termux, run:
+
     bash install.sh
     gpt-moto serve
 
-The new command does not replace `gpt` or the earlier `gpt-device`. The server
-accepts only authenticated same-device loopback requests on 127.0.0.1:18654.
-Keep the Termux process open. The session token is random and expires when
-you stop the service. Enter it manually in the companion. Never share it.
+If already installed, just start the service. Keep it open. Choose **Engines → Use existing Termux AI engine → Pair** and enter the one-session token. Never share it. Regular chat and system inference need no token. The original CLI also supports:
 
-Start native app, tap Pair, enter the printed token and tap Send for Qwen chat.
-Diagnose creates a local evidence snapshot. It uses fixed diagnostic actions,
-not arbitrary model-generated shell commands. The existing coding command
-`gpt agent` remains available separately in Termux.
-
-## Native Android build
-On a computer with JDK 17, Gradle 8.9, Android SDK platform 35 and build tools:
-
-    gradle -p android :app:assembleDebug --no-daemon
-
-The result should be android/app/build/outputs/apk/debug/app-debug.apk.
-Alternatively, put the extracted project contents at the root of your own
-GitHub repository and manually run the included Build Android companion
-workflow to produce the debug APK artifact. Review source and verify your
-own build before installing. Debug signing is not production signing.
-This package contains source, not a prebuilt APK.
-
-## Motorola assistant shortcut
-Android 16 Edge 2025 documentation lists only Moto AI actions for its
-dedicated side AI key. The app declares ACTION_ASSIST and has an Assistant
-button to request Android's assistant role if supported. In Settings >
-Gestures > Power key > Press & hold, select Digital assistant if available.
-Another documented gesture is Quick launch (double-tap back) with an app.
-If your firmware's AI Key settings actually offer an app picker, select
-Moto Local there; otherwise the dedicated AI key requirement remains
-unmet. Do not enable Android Test Harness Mode on your daily phone:
-it erases user data. No key interception or firmware/policy bypass.
-
-## Device actions
-    gpt-moto diagnose --ai "PVT2, DNS changes and missing passkeys"
+    gpt-moto diagnose --ai "Explain the current device readings"
     gpt-moto chat "What is Android Credential Manager?"
     gpt-moto open credentials
 
-For supported repairs, the companion must use an existing, explicitly
-authorized local wireless ADB connection. Run adb devices and pass its exact
-localhost or 127.0.0.1 transport to gpt-moto --adb-local before the serve command.
-No ADB pairing, discovery, connection or root acquisition is performed.
-Repairs are restricted to automatic time/time-zone preferences and require
-review then explicit confirmation. Settings read-back verifies the preference,
-not necessarily effective clock behavior. Journal IDs enable CLI rollback.
-No passkey extraction or deletion, protected app interaction, device-owner
-removal, firmware changes, unrestricted Accessibility or arbitrary shell
-execution. Network observations are passive and cannot prove compromise.
+Only automatic time and time-zone changes are supported by the optional repair tool. They require an existing authorized local ADB transport and explicit review. The CLI keeps private diagnostic snapshots and rollback records under ~/.local/state/gpt-moto. Visibility of device information depends on Android permissions.
 
-## Data and limitations
-Private metadata snapshots and SHA-256 sidecars are in ~/.local/state/gpt-moto.
-They contain selected settings, setting names and visible numeric TCP endpoint
-metadata. They are not immutable logs. Restricted visibility is reported as
-unknown. No raw authentication logs, credentials, account identifiers or private
-keys are exported. Voice input uses on-device recognition only if available;
-microphone use requires a user tap and OS permission. No camera.
-Prompt text is sent to the existing local Qwen runtime; chat history remains in
-the app process and is lost on activity destruction. The native assistant role,
-side-key support, app build, physical-device diagnostics and repairs must be
-tested on your actual hardware. The model cannot certify security or automatically
-recover missing passkeys.
+## Build and signing
 
-## Publish and build on GitHub
+Linux x86-64, JDK 17, Gradle 8.11.1, SDK 36, build tools 35.0.0, NDK 28.2.13676358, CMake 3.22 or newer, Ninja, host GCC/G++ and Git are required. From this folder:
 
-From a fresh extracted project folder, with Git and GitHub CLI installed:
+    export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+    ./android/native.sh
+    gradle -p android :app:testOfflineDebugUnitTest :app:assembleOfflineDebug :app:assembleBridgeDebug
+    (cd termux && python -m unittest -v test_moto)
 
-    gh auth status
-    bash publish-and-build.sh
+The native script checks pinned llama.cpp, Vulkan and SPIR-V revisions. APKs are under android/app/build/outputs/apk. Native execution targets arm64-v8a with ARMv8.2-A dot product and Vulkan. The x86_64 emulator validation uses -PvirtualTest and skips the arm64 engine. Do not distribute emulator builds.
 
-If you are not signed in, use `gh auth login --hostname github.com --web`
-in your own terminal. The script uses that authenticated account to create
-a NEW PRIVATE `moto-local` repository. It refuses existing repositories and
-does not send credentials to this project. The first push triggers GitHub
-Actions, waits for the exact commit's build and downloads the APK and SHA-256
-manifest to `dist/`. An optional first argument selects a different new
-repository name. If GitHub Actions is unavailable or blocked by account
-settings, the script stops and prints the repository or run URL.
+GitHub Actions verifies debug signatures, alignment, package permissions, native payloads and checksums. Run `sha256sum -c SHA256SUMS` in the extracted artifact. Debug signing keys can differ between builds. A signature mismatch prevents an in-place update. **Back up Memory before removing an older installation.** Keep a private signing key for production updates. To sign locally, set MOTO_KEYSTORE to an absolute path outside the repository and supply MOTO_STORE_PASSWORD, MOTO_KEY_ALIAS and MOTO_KEY_PASSWORD through the build environment. Run `gradle -p android :app:assembleOfflineRelease`. Without those credentials the release is unsigned. Never commit a keystore or password.
 
-The APK is a debug build, signed by the CI runner, not a production release
-with a persistent signing key. It includes Android manifest author and
-copyright metadata, packaged APP-METADATA.json, original launcher artwork,
-and the copyright notice in the About dialog. Build output includes
-the exact source commit, APK signature verification and checksums.
+[Motorola hardware](https://en-us.support.motorola.com/app/answers/detail/a_id/186716/) · [AI key](https://help.motorola.com/hc/7166/16/na/en-us/CG1839279351.html) · [Moto AI Services](https://play.google.com/store/apps/details?id=com.motorola.aiservices) · [Action Core](https://play.google.com/store/apps/details?id=com.motorola.actioncore)

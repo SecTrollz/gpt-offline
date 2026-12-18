@@ -4,6 +4,8 @@ import android.os.Build;
 import android.content.Intent;
 
 public final class QuickTile extends TileService {
+    // The PendingIntent overload does not exist until API 34.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     @Override public void onClick(){
         super.onClick();
         unlockAndRun(()->{

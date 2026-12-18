@@ -15,7 +15,7 @@ public class AndroidTest {
         assertEquals("",Engine.installed(app));
     }
     @Test public void mainAndToolsOpenWithoutServices(){
-        for(Class<? extends Page> page:new Class[]{MainActivity.class,Models.class,Hardware.class,Studio.class,Tools.class}){
+        for(Class<? extends Page> page:java.util.List.of(MainActivity.class,Models.class,Hardware.class,Studio.class,Tools.class)){
             try(ActivityScenario<? extends Page> scenario=ActivityScenario.launch(page)){
                 scenario.onActivity(a->{
                     assertNotNull(a.body);
@@ -30,6 +30,16 @@ public class AndroidTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Do not execute");
         try(ActivityScenario<Incoming> scenario=ActivityScenario.launch(share)){
             scenario.onActivity(a->assertEquals(2,a.body.getChildCount()));
+        }
+    }
+    @Test public void handoffStartsProtected(){
+        Intent review=new Intent(app,MotoHandoff.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("review","A harmless example");
+        try(ActivityScenario<MotoHandoff> scenario=ActivityScenario.launch(review)){
+            scenario.onActivity(a->{
+                assertTrue((a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE)!=0);
+                assertFalse(a.getIntent().hasExtra("review"));
+            });
         }
     }
     @Test public void artworkAndServiceInventory(){

@@ -4,7 +4,6 @@ import android.content.*;
 import android.net.Uri;
 import android.os.Bundle;
 import android.widget.TextView;
-import java.util.Locale;
 
 public final class Models extends Page {
     private TextView phone,system,model;
@@ -33,8 +32,8 @@ public final class Models extends Page {
         }));
         section("CHAT ROUTING");
         model=card("");
-        add(btn("Choose provider",()->choose("Use for chat",new String[]{"Automatic · AICore then imported model","System prompt only","Imported model only"},i->{
-            Engine.prefs(this).edit().putString("provider",new String[]{"auto","system","file"}[i]).apply();
+        add(btn("Choose provider",()->choose("Use for chat",new String[]{"Automatic · AICore then imported model","Moto AI · review draft, then use the AI key","System prompt only","Imported model only"},i->{
+            Engine.prefs(this).edit().putString("provider",new String[]{"auto","moto","system","file"}[i]).apply();
             refresh();
         })));
         section("OPTIONAL QWEN FALLBACK");
@@ -43,7 +42,7 @@ public final class Models extends Page {
         add(primary("Import existing GGUF",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),8)));
         add(btn("Remove local model",()->confirm("Remove the imported copy?","The original file stays in your storage.",()->{
-            if(Engine.file(this).delete()) Engine.prefs(this).edit().remove("hash").remove("results").remove("best").apply();
+            if(Engine.file(this).delete()) Engine.prefs(this).edit().remove("hash").remove("results").remove("best").remove("measured").apply();
             refresh();
         })));
         add(btn("Run hardware tests",()->go(Hardware.class)));
@@ -53,7 +52,7 @@ public final class Models extends Page {
     private void refresh(){
         phone.setText(PhoneAI.inventory(this));
         String installed=Engine.installed(this);
-        model.setText("Provider   "+Engine.prefs(this).getString("provider","auto")+"\nFallback   "+
+        model.setText("Chat   "+Engine.route(this)+"\nImported   "+
             (installed.isEmpty()?"None imported":installed));
     }
     private void check(){

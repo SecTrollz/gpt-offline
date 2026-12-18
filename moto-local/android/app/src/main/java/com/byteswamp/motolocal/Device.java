@@ -11,7 +11,6 @@ import android.net.*;
 import android.nfc.NfcAdapter;
 import android.os.*;
 import android.speech.SpeechRecognizer;
-import android.util.Range;
 import android.view.Display;
 import java.util.*;
 
@@ -34,6 +33,7 @@ final class Device {
             "Build "+Build.DISPLAY+"\nSecurity patch "+Build.VERSION.SECURITY_PATCH+"\n"+
             Build.SOC_MANUFACTURER+" "+Build.SOC_MODEL+" / "+Build.HARDWARE+"\n"+
             Runtime.getRuntime().availableProcessors()+" CPU cores available · "+Build.SUPPORTED_ABIS[0]+"\n"+
+            (Build.VERSION.SDK_INT>=34?gb(m.advertisedMem)+" advertised memory\n":"")+
             gb(m.totalMem)+" RAM visible to Android\n"+gb(m.availMem)+" available · "+gb(m.threshold)+" low threshold\n"+
             power(c);
     }
@@ -86,7 +86,7 @@ final class Device {
     static String routes(Context c){
         StringBuilder s=new StringBuilder();
         AudioManager am=c.getSystemService(AudioManager.class);
-        for(AudioDeviceInfo d:am.getDevices(AudioManager.GET_DEVICES_ALL)){
+        for(AudioDeviceInfo d:am.getDevices(AudioManager.GET_DEVICES_INPUTS | AudioManager.GET_DEVICES_OUTPUTS)){
             String type=switch(d.getType()){
                 case AudioDeviceInfo.TYPE_BUILTIN_MIC->"built-in mic";
                 case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER->"speaker";

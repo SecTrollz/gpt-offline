@@ -3,6 +3,8 @@ package com.byteswamp.motolocal;
 import android.content.*;
 import android.graphics.*;
 import android.net.Uri;
+import android.graphics.pdf.PdfRenderer;
+import android.os.ParcelFileDescriptor;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.widget.*;
@@ -21,6 +23,9 @@ public final class Studio extends Page {
     private EditText extracted,question;
     private Bitmap current;
     private File photo;
+    private Uri pdf;
+    private int pageNumber,pageCount;
+    private LinearLayout navigation;
     private int sequence;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -28,6 +33,10 @@ public final class Studio extends Page {
         if(state!=null && state.getString("photo")!=null)photo=new File(state.getString("photo"));
         add(row(primary("Camera",this::camera),btn("Open image",()->startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),2))));
+        add(btn("Open PDF from phone or USB",()->startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/pdf").addCategory(Intent.CATEGORY_OPENABLE),4)));
+        navigation=row(btn("Previous",()->page(pageNumber-1)),btn("Next page",()->page(pageNumber+1)));
+        navigation.setVisibility(android.view.View.GONE);add(navigation);
         preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setMaxHeight(dp(300));
         preview.setContentDescription("Selected image");add(preview);
         section("LOCAL SCAN");
@@ -47,7 +56,7 @@ public final class Studio extends Page {
         if(shared!=null)scan(shared,null);
     }
     private void draw(String seed,String palette){
-        sequence++;current=Artwork.landscape(seed,palette);
+        hidePdf();sequence++;current=Artwork.landscape(seed,palette);
         preview.setImageBitmap(current);extracted.setText("");scroll.smoothScrollTo(0,0);
         say("Rendered wallpaper · Save PNG to keep it");
     }
@@ -97,6 +106,7 @@ public final class Studio extends Page {
             }
         }else if(result==RESULT_OK && data!=null && data.getData()!=null){
             if(req==2)scan(data.getData(),null);
+            if(req==4){pdf=data.getData();pageCount=1;page(0);}
             if(req==3 && current!=null){
                 Bitmap bitmap=current;
                 task(()->{
@@ -108,18 +118,52 @@ public final class Studio extends Page {
             }
         }
     }
+    private void hidePdf(){
+        pdf=null;navigation.setVisibility(android.view.View.GONE);
+    }
+    private void page(int index){
+        if(index<0 || index>=pageCount || pdf==null)return;
+        pageNumber=index;
+        Uri source=pdf;
+        analyze(()->{
+            try(ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(source,"r");
+                PdfRenderer renderer=new PdfRenderer(fd);
+                PdfRenderer.Page page=renderer.openPage(index)){
+                int total=renderer.getPageCount();
+                float scale=2048f/Math.max(page.getWidth(),page.getHeight());
+                Bitmap bitmap=Bitmap.createBitmap(Math.max(1,Math.round(page.getWidth()*scale)),
+                        Math.max(1,Math.round(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
+                bitmap.eraseColor(Color.WHITE);
+                page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                ui(()->{
+                    if(source.equals(pdf) && index==pageNumber){
+                        navigation.setVisibility(android.view.View.VISIBLE);
+                        pageCount=total;
+                        ((Button)navigation.getChildAt(0)).setText("‹  "+(index+1)+" of "+total);
+                        navigation.getChildAt(0).setEnabled(index>0);navigation.getChildAt(1).setEnabled(index+1<total);
+                    }
+                });
+                return bitmap;
+            }
+        });
+    }
     private void scan(Uri uri,File file){
-        int id=++sequence;say("Scanning locally…");extracted.setText("");current=null;preview.setImageDrawable(null);
-        task(()->{
-            Bitmap b;
+        hidePdf();
+        analyze(()->{
             try {
                 ImageDecoder.Source src=file!=null?ImageDecoder.createSource(file):ImageDecoder.createSource(getContentResolver(),uri);
-                b=ImageDecoder.decodeBitmap(src,(decoder,info,source)->{
+                return ImageDecoder.decodeBitmap(src,(decoder,info,source)->{
                     int w=info.getSize().getWidth(),h=info.getSize().getHeight();
                     decoder.setTargetSampleSize(Math.max(1,(Math.max(w,h)+2047)/2048));
                     decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                 });
             } finally {if(file!=null)file.delete();}
+        });
+    }
+    private void analyze(java.util.concurrent.Callable<Bitmap> source){
+        int id=++sequence;say("Scanning locally…");extracted.setText("");current=null;preview.setImageDrawable(null);
+        task(()->{
+            Bitmap b=source.call();
             ui(()->{if(id==sequence){current=b;preview.setImageBitmap(b);}});
             InputImage input=InputImage.fromBitmap(b,0);
             StringBuilder labels=new StringBuilder();

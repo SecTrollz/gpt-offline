@@ -14,6 +14,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Engine {
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("engine",0);}
+    static String route(Context c){
+        return switch(prefs(c).getString("provider","auto")){
+            case "moto" -> "Moto AI · review first";
+            case "file" -> "Imported model";
+            case "system" -> "Android AICore";
+            default -> "Automatic · device first";
+        };
+    }
     static File file(Context c){return new File(c.getNoBackupFilesDir(),"model.gguf");}
     static String installed(Context c) {
         return file(c).exists()?Core.model(prefs(c).getString("hash","")):"";
@@ -30,7 +38,7 @@ final class Engine {
             String name=Core.model(hash);
             if(name.isEmpty()) throw new IOException("Checksum mismatch. Select an original Qwen Q4_K_M file from Models.");
             if(!temp.renameTo(file(c))) throw new IOException("Could not store model");
-            prefs(c).edit().putString("hash",hash).remove("best").remove("results").apply();
+            prefs(c).edit().putString("hash",hash).remove("best").remove("measured").remove("results").apply();
             return "Verified and installed "+name;
         } finally { temp.delete(); }
     }
@@ -50,6 +58,7 @@ final class Engine {
                          Consumer<String> stream) throws Exception {
         String mode=prefs(c).getString("provider","auto");
         String why="System prompt unavailable";
+        // The Motorola route is a reviewed handoff only, never an implicit IPC.
         if(!mode.equals("file")){
             progress.accept("Checking Android’s local prompt service…");
             boolean started=false;
@@ -75,7 +84,7 @@ final class Engine {
         progress.accept(installed(c)+" · "+label(selected));
         try {return run(c,prompt,selected,selected==2?256:512,stream).text;}
         catch(IllegalStateException e) {
-            if(selected!=-1 || Thread.currentThread().isInterrupted()) throw e;
+            if(selected!=-1 || Thread.currentThread().isInterrupted() || profile(c,2)==0) throw e;
             prefs(c).edit().remove("best").apply();
             progress.accept("Vulkan stopped · retrying on CPU");
             return run(c,prompt,2,256,stream).text;
@@ -88,7 +97,7 @@ final class Engine {
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();
         long start=SystemClock.elapsedRealtime();
         int tokens=Native.generate(file(c).getAbsolutePath().getBytes(UTF_8),prompt.getBytes(UTF_8),
-                Math.abs(p)==1?3:p,budget,p==-1,part->{
+                p==-1?3:p,budget,p==-1,part->{
                     if(Thread.currentThread().isInterrupted() || power.getCurrentThermalStatus()>=3) return false;
                     if(part.length>0){
                         buffer.write(part,0,part.length);
@@ -103,10 +112,16 @@ final class Engine {
         return new Result(new String(buffer.toByteArray(),UTF_8),tokens,Math.max(1,SystemClock.elapsedRealtime()-start));
     }
     static String benchmark(Context c,Consumer<String> notify) throws Exception {
+        if(c.getSystemService(PowerManager.class).getCurrentThermalStatus()>=2)
+            throw new IOException("Please wait until your phone cools down.");
         StringBuilder result=new StringBuilder("NNAPI · ").append(Native.accelerators(true)).append("\n");
         String gpu=Native.gpu();
         result.append("Vulkan · ").append(gpu.isEmpty()?"No provider":gpu).append("\n");
-        if(installed(c).isEmpty()) return result+"Import a model to measure local generation.";
+        if(installed(c).isEmpty()){
+            result.append("Import a model to measure local generation.");
+            prefs(c).edit().putString("results",result.toString()).apply();
+            return result.toString();
+        }
         String prompt=Core.chat("","Write a long numbered list of world capitals, one per line.");
         double fastest=0;
         int best=2;
@@ -122,7 +137,7 @@ final class Engine {
             } catch(IllegalStateException e){ result.append(label(p)).append(" failed\n"); }
         }
         result.append("Includes load and prefill. ").append(fastest>0?"Selected "+label(best):"No comparable runs");
-        prefs(c).edit().putInt("best",best).putString("results",result.toString()).apply();
+        prefs(c).edit().putInt("best",best).putInt("measured",best).putString("results",result.toString()).apply();
         return result.toString();
     }
 }
