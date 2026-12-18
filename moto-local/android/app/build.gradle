@@ -1,16 +1,67 @@
 plugins { id 'com.android.application' }
+
+def storePath = System.getenv('MOTO_KEYSTORE')
 android {
     namespace 'com.byteswamp.motolocal'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.byteswamp.motolocal'
         minSdk 31
-        targetSdk 35
-        versionCode 2
-        versionName '1.1.0'
+        targetSdk 36
+        versionCode 3
+        versionName '2.0.0'
+        ndk { abiFilters(project.hasProperty('virtualTest') ? 'x86_64' : 'arm64-v8a') }
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+    signingConfigs {
+        if (storePath) {
+            owner {
+                storeFile file(storePath)
+                storePassword System.getenv('MOTO_STORE_PASSWORD')
+                keyAlias System.getenv('MOTO_KEY_ALIAS')
+                keyPassword System.getenv('MOTO_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (storePath) signingConfig signingConfigs.owner
+        }
+    }
+    flavorDimensions 'connection'
+    productFlavors {
+        offline { dimension 'connection' }
+        bridge {
+            dimension 'connection'
+            applicationIdSuffix '.bridge'
+            versionNameSuffix '-bridge'
+        }
+    }
+    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress += 'gguf' }
+}
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'com.google.mlkit:genai-prompt:1.0.0'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.mlkit:image-labeling:17.0.9'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+}
+tasks.register('checkNative') {
+    doLast {
+        if (!project.hasProperty('virtualTest') && !file('src/main/jniLibs/arm64-v8a/libmoto.so').isFile()) {
+            throw new GradleException('Run android/native.sh before packaging')
+        }
+    }
+}
+tasks.configureEach { t ->
+    if (t.name.startsWith('package') && (t.name.endsWith('Debug') || t.name.endsWith('Release'))) {
+        t.dependsOn('checkNative')
     }
 }
